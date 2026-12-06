@@ -8,6 +8,7 @@ public class SpotifySavedTrack
     public string Title { get; set; } = "";
     public string Artist { get; set; } = "";
     public int? DurationMs { get; set; }
+    public string? AlbumId { get; set; }
     public DateTime AddedAt { get; set; }
     public long? RecordingId { get; set; }
     public Guid? RecordingMbid { get; set; }

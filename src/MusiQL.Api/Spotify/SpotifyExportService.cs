@@ -34,15 +34,29 @@ public sealed class SpotifyExportService(
         var rows = ExtractRecordings(result);
 
         var session = await clientFactory.ForUserAsync(playlist.OwnerId, ct);
+        var liked = await LikedLibrary.LoadAsync(db, playlist.OwnerId, ct);
+        var preferences = liked.Preferences;
 
         var uris = new List<string>(rows.Count);
         var unmatched = new List<UnmatchedTrackDto>();
         foreach (var row in rows)
         {
-            var match = await ResolveMatchAsync(row.Recording, session.Client, rematch, ct);
+            // A track the user liked goes on exactly as liked. This is per user,
+            // so it never touches the shared match cache.
+            if (liked.Find(row.Recording) is { } likedTrack)
+            {
+                uris.Add(TrackUriPrefix + likedTrack.SpotifyTrackId);
+                continue;
+            }
+
+            var match = await ResolveMatchAsync(row.Recording, session.Client, rematch, preferences, ct);
             if (match.Matched)
             {
                 uris.Add(match.SpotifyUri!);
+                if (!string.IsNullOrEmpty(match.AlbumId))
+                {
+                    preferences.Albums.Add(match.AlbumId);
+                }
             }
             else
             {
@@ -167,20 +181,30 @@ public sealed class SpotifyExportService(
     }
 
     private async Task<TrackMatchResult> ResolveMatchAsync(
-        RecordingRef recording, ISpotifySearch search, bool rematch, CancellationToken ct)
+        RecordingRef recording, ISpotifySearch search, bool rematch, MatchPreferences preferences, CancellationToken ct)
     {
         if (!rematch)
         {
             var cached = await db.TrackMatches.FindAsync([recording.Mbid], ct);
-            if (cached is not null && (cached.SpotifyTrackId is not null || Fresh(cached)))
+            if (cached?.Isrc is { } cachedIsrc && preferences.LikedByIsrc.TryGetValue(cachedIsrc, out var likedId))
+            {
+                return new TrackMatchResult(likedId, TrackUriPrefix + likedId, 1.0, MatchMethod.Library, cachedIsrc);
+            }
+
+            if (cached is not null && Reusable(cached))
             {
                 return new TrackMatchResult(
-                    cached.SpotifyTrackId, cached.SpotifyUri, cached.Confidence, Method(cached.Method), cached.Isrc);
+                    cached.SpotifyTrackId, cached.SpotifyUri, cached.Confidence, Method(cached.Method), cached.Isrc,
+                    cached.AlbumId, cached.AlbumType);
             }
         }
 
-        var match = await matcher.MatchAsync(recording, search, ct);
-        await UpsertMatchAsync(recording.Mbid, match, ct);
+        var match = await matcher.MatchAsync(recording, search, preferences, ct);
+        if (match.Method != MatchMethod.Library)
+        {
+            // A pick from this user's own likes is theirs alone; the cache is shared.
+            await UpsertMatchAsync(recording.Mbid, match, ct);
+        }
         return match;
     }
 
@@ -198,10 +222,16 @@ public sealed class SpotifyExportService(
         existing.Confidence = match.Confidence;
         existing.Method = match.Method.ToString().ToLowerInvariant();
         existing.Isrc = match.Isrc;
+        existing.AlbumId = match.AlbumId;
+        existing.AlbumType = match.AlbumType;
         existing.MatchedAt = DateTime.UtcNow;
     }
 
-    private static bool Fresh(TrackMatch match) => DateTime.UtcNow - match.MatchedAt < NegativeMatchTtl;
+    // Matches made before release ranking existed carry no album type and may
+    // point at a compilation, so they are matched again once.
+    private static bool Reusable(TrackMatch match) => match.SpotifyTrackId is not null
+        ? match.AlbumType is not null
+        : DateTime.UtcNow - match.MatchedAt < NegativeMatchTtl;
 
     private static MatchMethod Method(string value) =>
         Enum.TryParse<MatchMethod>(value, ignoreCase: true, out var method) ? method : MatchMethod.None;

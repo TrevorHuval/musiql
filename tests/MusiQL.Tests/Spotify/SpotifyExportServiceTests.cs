@@ -150,6 +150,39 @@ public class SpotifyExportServiceTests(ApiFixture fixture)
     }
 
     [Fact]
+    public async Task Export_uses_the_exact_track_the_user_liked()
+    {
+        if (!fixture.Available)
+        {
+            return;
+        }
+
+        var ownerId = await RegisterOwnerAsync();
+        var playlist = await SeedPlaylistAsync(ownerId, "Grunge Liked", GrungeMql);
+        var (title, artist) = await FirstRowAsync(ownerId);
+
+        await using (var db = AppDbContextFactory.Create(fixture.ConnectionString))
+        {
+            db.SpotifySavedTracks.Add(new SpotifySavedTrack
+            {
+                UserId = ownerId,
+                SpotifyTrackId = "liked-album-version",
+                Title = title,
+                Artist = artist,
+                AddedAt = DateTime.UtcNow,
+                SyncedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var client = EchoClient(null);
+        await BuildExport(client).ExportAsync(playlist, rematch: true, default);
+
+        var pushed = client.Playlists[client.Created[0].Id];
+        Assert.Contains("spotify:track:liked-album-version", pushed);
+    }
+
+    [Fact]
     public async Task Export_rejects_non_track_playlists()
     {
         if (!fixture.Available)
@@ -193,6 +226,17 @@ public class SpotifyExportServiceTests(ApiFixture fixture)
         var result = await query.ExecuteAsync(compiled.Query!, default);
         var titleIndex = result.Columns.Select((c, i) => (c.Name, i)).First(x => x.Name == "title").i;
         return result.Rows.Select(r => (string)r[titleIndex]!).ToList();
+    }
+
+    private async Task<(string Title, string Artist)> FirstRowAsync(Guid ownerId)
+    {
+        var options = Options.Create(new QueryOptions { ConnectionString = fixture.ConnectionString });
+        var query = new QueryService(
+            MqlEngine.CreateDefault(), fixture.CreateCatalogContext(), new QueryGate(options), options);
+        var result = await query.ExecuteAsync(query.Compile(GrungeMql, ownerId).Query!, default);
+        int Column(string name) => result.Columns.Select((c, i) => (c.Name, i)).First(x => x.Name == name).i;
+        var row = result.Rows[0];
+        return ((string)row[Column("title")]!, (string)row[Column("artist")]!);
     }
 
     private async Task<Guid> RegisterOwnerAsync()
