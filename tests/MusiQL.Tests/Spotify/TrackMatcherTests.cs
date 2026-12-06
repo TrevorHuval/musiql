@@ -86,4 +86,108 @@ public class TrackMatcherTests
 
         Assert.Equal("exact", result.SpotifyTrackId);
     }
+
+    private static SpotifyTrack OnAlbum(
+        string id, string name, string artist, string albumId, string albumType, string releaseDate,
+        string? albumArtist = null, int? duration = 211000, string? isrc = "USAAA1600001") =>
+        new(id, $"spotify:track:{id}", name, [artist], duration, isrc,
+            new SpotifyAlbum(albumId, albumId, albumType, releaseDate, [albumArtist ?? artist]));
+
+    private static readonly SpotifyTrack Compilation =
+        OnAlbum("comp", "In Bloom", "Sturgill Simpson", "soft-country-hits", "compilation", "2019-05-01", "Various Artists");
+
+    private static readonly SpotifyTrack StudioAlbum =
+        OnAlbum("album", "In Bloom", "Sturgill Simpson", "sailors-guide", "album", "2016-04-15");
+
+    private static readonly SpotifyTrack Single =
+        OnAlbum("single", "In Bloom", "Sturgill Simpson", "in-bloom-single", "single", "2016-03-01");
+
+    [Fact]
+    public async Task Isrc_match_prefers_the_studio_album_over_a_compilation_and_a_single()
+    {
+        var mbid = Guid.NewGuid();
+        var isrc = new FakeIsrcLookup();
+        isrc.Map[mbid] = ["USAAA1600001"];
+        var client = new FakeSpotifyClient { IsrcSearch = _ => [Compilation, Single, StudioAlbum] };
+
+        var result = await new TrackMatcher(isrc).MatchAsync(
+            new RecordingRef(mbid, "In Bloom", "Sturgill Simpson", 211000), client, default);
+
+        Assert.Equal("album", result.SpotifyTrackId);
+        Assert.Equal("sailors-guide", result.AlbumId);
+        Assert.Equal("album", result.AlbumType);
+    }
+
+    [Fact]
+    public async Task Various_artists_release_counts_as_a_compilation_whatever_spotify_calls_it()
+    {
+        var mislabelled = OnAlbum("va", "In Bloom", "Sturgill Simpson", "now-country", "album", "2010-01-01", "Various Artists");
+        var client = new FakeSpotifyClient { TextSearch = (_, _) => [mislabelled, StudioAlbum] };
+
+        var result = await new TrackMatcher(new FakeIsrcLookup()).MatchAsync(
+            new RecordingRef(Guid.NewGuid(), "In Bloom", "Sturgill Simpson", 211000), client, default);
+
+        Assert.Equal("album", result.SpotifyTrackId);
+    }
+
+    [Fact]
+    public async Task Liked_track_id_wins_over_every_other_release()
+    {
+        var mbid = Guid.NewGuid();
+        var isrc = new FakeIsrcLookup();
+        isrc.Map[mbid] = ["USAAA1600001"];
+        var client = new FakeSpotifyClient { IsrcSearch = _ => [StudioAlbum, Compilation] };
+        var preferences = new MatchPreferences { LikedTrackIds = { "comp" } };
+
+        var result = await new TrackMatcher(isrc).MatchAsync(
+            new RecordingRef(mbid, "In Bloom", "Sturgill Simpson", 211000), client, preferences, default);
+
+        Assert.Equal("comp", result.SpotifyTrackId);
+        Assert.Equal(MatchMethod.Library, result.Method);
+    }
+
+    [Fact]
+    public async Task Liked_isrc_is_used_without_searching()
+    {
+        var mbid = Guid.NewGuid();
+        var isrc = new FakeIsrcLookup();
+        isrc.Map[mbid] = ["USAAA1600001"];
+        var client = new FakeSpotifyClient { IsrcSearch = _ => [Compilation] };
+        var preferences = new MatchPreferences { LikedByIsrc = { ["USAAA1600001"] = "liked-id" } };
+
+        var result = await new TrackMatcher(isrc).MatchAsync(
+            new RecordingRef(mbid, "In Bloom", "Sturgill Simpson", 211000), client, preferences, default);
+
+        Assert.Equal("liked-id", result.SpotifyTrackId);
+        Assert.Equal("spotify:track:liked-id", result.SpotifyUri);
+        Assert.Equal(MatchMethod.Library, result.Method);
+        Assert.Equal(0, client.IsrcSearchCalls);
+        Assert.Equal(0, client.TextSearchCalls);
+    }
+
+    [Fact]
+    public async Task Keeps_tracks_on_an_album_the_user_already_has()
+    {
+        var deluxe = OnAlbum("deluxe", "In Bloom", "Sturgill Simpson", "sailors-guide-deluxe", "album", "2017-01-01");
+        var client = new FakeSpotifyClient { TextSearch = (_, _) => [StudioAlbum, deluxe] };
+        var preferences = new MatchPreferences { Albums = { "sailors-guide-deluxe" } };
+
+        var result = await new TrackMatcher(new FakeIsrcLookup()).MatchAsync(
+            new RecordingRef(Guid.NewGuid(), "In Bloom", "Sturgill Simpson", 211000), client, preferences, default);
+
+        Assert.Equal("deluxe", result.SpotifyTrackId);
+    }
+
+    [Fact]
+    public async Task Release_preference_never_overrides_a_clearly_better_match()
+    {
+        var wrongLength = OnAlbum("album-edit", "In Bloom", "Sturgill Simpson", "sailors-guide", "album", "2016-04-15",
+            duration: 150000);
+        var client = new FakeSpotifyClient { TextSearch = (_, _) => [Compilation, wrongLength] };
+
+        var result = await new TrackMatcher(new FakeIsrcLookup()).MatchAsync(
+            new RecordingRef(Guid.NewGuid(), "In Bloom", "Sturgill Simpson", 211000), client, default);
+
+        Assert.Equal("comp", result.SpotifyTrackId);
+    }
 }

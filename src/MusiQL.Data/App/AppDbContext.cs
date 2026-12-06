@@ -130,6 +130,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasKey(t => new { t.UserId, t.SpotifyTrackId });
             e.Property(t => t.SpotifyTrackId).HasMaxLength(128);
             e.Property(t => t.Isrc).HasMaxLength(32);
+            e.Property(t => t.AlbumId).HasMaxLength(128);
             e.Property(t => t.Title).HasMaxLength(1000).IsRequired();
             e.Property(t => t.Artist).HasMaxLength(1000).IsRequired();
             e.HasIndex(t => t.UserId);
@@ -144,6 +145,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.Property(m => m.SpotifyTrackId).HasMaxLength(128);
             e.Property(m => m.SpotifyUri).HasMaxLength(256);
             e.Property(m => m.Isrc).HasMaxLength(32);
+            e.Property(m => m.AlbumId).HasMaxLength(128);
+            e.Property(m => m.AlbumType).HasMaxLength(32);
             e.Property(m => m.Method).HasMaxLength(16).IsRequired();
         });
 

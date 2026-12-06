@@ -38,6 +38,7 @@ public sealed class SpotifyLibraryService(
             row.Title = item.Title;
             row.Artist = item.Artist;
             row.DurationMs = item.DurationMs;
+            row.AlbumId = item.AlbumId;
             row.AddedAt = item.AddedAt;
             row.SyncedAt = now;
             rows.Add((item, row));

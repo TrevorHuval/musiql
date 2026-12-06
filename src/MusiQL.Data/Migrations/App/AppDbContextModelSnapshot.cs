@@ -589,6 +589,11 @@ namespace MusiQL.Data.Migrations.App
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("added_at");
 
+                    b.Property<string>("AlbumId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("album_id");
+
                     b.Property<string>("Artist")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -642,6 +647,16 @@ namespace MusiQL.Data.Migrations.App
                     b.Property<Guid>("RecordingMbid")
                         .HasColumnType("uuid")
                         .HasColumnName("recording_mbid");
+
+                    b.Property<string>("AlbumId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("album_id");
+
+                    b.Property<string>("AlbumType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("album_type");
 
                     b.Property<double>("Confidence")
                         .HasColumnType("double precision")

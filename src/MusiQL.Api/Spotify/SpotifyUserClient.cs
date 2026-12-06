@@ -20,7 +20,7 @@ public sealed class SpotifyUserClient(HttpClient http, string accessToken) : ISp
     }
 
     public async Task<IReadOnlyList<SpotifyTrack>> SearchByIsrcAsync(string isrc, CancellationToken ct) =>
-        await SearchAsync($"isrc:{isrc}", 5, ct);
+        await SearchAsync($"isrc:{isrc}", 10, ct);
 
     public async Task<IReadOnlyList<SpotifyTrack>> SearchByTextAsync(string title, string artist, CancellationToken ct)
     {
@@ -98,7 +98,8 @@ public sealed class SpotifyUserClient(HttpClient http, string accessToken) : ISp
                 string.Join(", ", i.Track.Artists.Select(a => a.Name)),
                 i.Track.DurationMs,
                 i.Track.ExternalIds?.Isrc,
-                i.AddedAt))
+                i.AddedAt,
+                i.Track.Album?.Id))
             .ToList();
         return new SpotifySavedPage(items, page.Total);
     }
@@ -116,7 +117,15 @@ public sealed class SpotifyUserClient(HttpClient http, string accessToken) : ISp
         dto.Name,
         dto.Artists.Select(a => a.Name).ToList(),
         dto.DurationMs,
-        dto.ExternalIds?.Isrc);
+        dto.ExternalIds?.Isrc,
+        dto.Album is null
+            ? null
+            : new SpotifyAlbum(
+                dto.Album.Id,
+                dto.Album.Name,
+                dto.Album.AlbumType,
+                dto.Album.ReleaseDate,
+                dto.Album.Artists?.Select(a => a.Name).ToList() ?? []));
 
     private static SpotifyPlaylistRef ToRef(PlaylistDto dto) =>
         new(dto.Id, dto.Name, dto.ExternalUrls?.Spotify ?? $"https://open.spotify.com/playlist/{dto.Id}");
@@ -195,7 +204,15 @@ public sealed class SpotifyUserClient(HttpClient http, string accessToken) : ISp
         string Name,
         IReadOnlyList<ArtistDto> Artists,
         [property: JsonPropertyName("duration_ms")] int? DurationMs,
-        [property: JsonPropertyName("external_ids")] ExternalIdsDto? ExternalIds);
+        [property: JsonPropertyName("external_ids")] ExternalIdsDto? ExternalIds,
+        AlbumDto? Album);
+
+    private sealed record AlbumDto(
+        string Id,
+        string Name,
+        [property: JsonPropertyName("album_type")] string? AlbumType,
+        [property: JsonPropertyName("release_date")] string? ReleaseDate,
+        IReadOnlyList<ArtistDto>? Artists);
 
     private sealed record ArtistDto(string Name);
 
