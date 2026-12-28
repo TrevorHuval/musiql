@@ -14,7 +14,7 @@ The catalog is built from MusicBrainz PostgreSQL dumps, trimmed by an ETL pipeli
 
 ## Running locally
 
-Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node 20+](https://nodejs.org), and [Docker](https://www.docker.com/products/docker-desktop). Make sure Docker is running before you start.
+Prerequisites: [.NET 10 SDK](https://dotnet.microsoft.com/download), [Node 24+](https://nodejs.org), and [Docker](https://www.docker.com/products/docker-desktop). Make sure Docker is running before you start.
 
 ### Quick start
 

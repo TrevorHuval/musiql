@@ -16,7 +16,7 @@ require() {
 
 echo "Checking prerequisites..."
 require dotnet "Install the .NET 10 SDK: https://dotnet.microsoft.com/download"
-require node   "Install Node 20+: https://nodejs.org"
+require node   "Install Node 24+: https://nodejs.org"
 require docker "Install Docker: https://www.docker.com/products/docker-desktop"
 
 if [[ ! -f .env ]]; then

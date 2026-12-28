@@ -22,7 +22,7 @@ function Require-Command($name, $hint) {
 
 Write-Host "Checking prerequisites..." -ForegroundColor Cyan
 Require-Command dotnet "Install the .NET 10 SDK: https://dotnet.microsoft.com/download"
-Require-Command node   "Install Node 20+: https://nodejs.org"
+Require-Command node   "Install Node 24+: https://nodejs.org"
 Require-Command docker "Install Docker Desktop: https://www.docker.com/products/docker-desktop"
 
 if (-not (Test-Path .env)) {
