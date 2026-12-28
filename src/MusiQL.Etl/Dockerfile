@@ -1,7 +1,7 @@
 # Build context is the repository root.
 # Catalog ETL as a one-shot container:
 #   docker run --rm -e MUSIQL_CONNECTION="Host=...;..." ghcr.io/trevorhuval/musiql-etl load --sample
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 
