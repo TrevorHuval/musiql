@@ -16,7 +16,7 @@ COPY src/MusiQL.Core/ src/MusiQL.Core/
 COPY src/MusiQL.Data/ src/MusiQL.Data/
 RUN dotnet publish src/MusiQL.Etl/MusiQL.Etl.csproj -c Release -a $TARGETARCH -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0 AS runtime
+FROM mcr.microsoft.com/dotnet/runtime:11.0 AS runtime
 WORKDIR /app
 COPY --from=build /app ./
 # Dump downloads land here when running `download`; mount a volume to keep them.
